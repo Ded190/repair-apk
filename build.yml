@@ -11,7 +11,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Sync version from main.py
+        run: |
+          V=$(grep -m1 -oP 'APP_VERSION = "\K[0-9]+\.[0-9]+\.[0-9]+' main.py || true)
+          if [ -z "$V" ]; then echo "ОШИБКА: не нашёл APP_VERSION в main.py"; exit 1; fi
+          MAJ=$(echo "$V" | cut -d. -f1)
+          MIN=$(echo "$V" | cut -d. -f2)
+          PAT=$(echo "$V" | cut -d. -f3)
+          NUM=$((MAJ * 10000 + MIN * 1000 + PAT * 10))
+          sed -i "s/^version = .*/version = $V/" buildozer.spec
+          sed -i "s/^android.numeric_version = .*/android.numeric_version = $NUM/" buildozer.spec
+          echo "Версия из main.py: $V, versionCode: $NUM"
+          grep -nE '^(version|android.numeric_version)' buildozer.spec
+
       - name: Install system dependencies
+
         run: |
           sudo apt-get update
           sudo apt-get install -y autoconf automake libtool libltdl-dev pkg-config zlib1g-dev libffi-dev libssl-dev ccache
