@@ -351,11 +351,10 @@ try:
         return default if v is None else v
 
 
-    def float_filter(text, from_clipboard):
+        def float_filter(text, from_clipboard):
         """Пропускает цифры, точку, запятую и минус; вставку из буфера чистит."""
-        allowed = "".join(ch for ch in text if ch in "0123456789.,-+")
-        if from_clipboard:
-        return allowed
+        return "".join(ch for ch in text if ch in "0123456789.,-+")
+        
 
         
 
