@@ -67,7 +67,8 @@ _pick_log_path()
 try:
     with open(RUNLOG_PATH, "r", encoding="utf-8") as f:
         prev = f.read()
-    OLD_RUNLOG = prev[-8000:] if prev.strip() and "RUN OK" not in prev else None
+    OLD_RUNLOG = prev[-8000:] if prev.strip() and "КРАШ" in prev and "RUN OK" not in prev else None
+
 except Exception:
     OLD_RUNLOG = None
 try:
