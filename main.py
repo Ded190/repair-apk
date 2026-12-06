@@ -349,12 +349,11 @@ try:
     def num(v, default=None):
         """Число с запасным значением: если поле пусто — default."""
         return default if v is None else v
-
-
-        def float_filter(text, from_clipboard):
+    def float_filter(text, from_clipboard):
         """Пропускает цифры, точку, запятую и минус; вставку из буфера чистит."""
         return "".join(ch for ch in text if ch in "0123456789.,-+")
 
+    
     # ---------- расчёты ----------
 
     def c_areas(v):
