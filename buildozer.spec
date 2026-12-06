@@ -14,6 +14,7 @@ android.api = 31
 android.minapi = 24
 android.archs = arm64-v8a
 android.build_tools_version = 34.0.0
+android.skip_update = True
 android.allow_backup = True
 android.numeric_version = 12010
 p4a.branch = develop
@@ -24,3 +25,4 @@ warn_on_root = 1
 [buildozer]
 log_level = 2
 warn_on_root = 1
+
