@@ -15,14 +15,19 @@
 Версия 11.3 (читаемость): цвет текста меню-выбора следует теме —
 никакого белого на светлом; фон полей ввода тоже берётся из темы;
 карточки на главном выше — пояснения больше не обрезаются;
-политика дополнена разделом о рекламе (редакция 2)."""
+политика дополнена разделом о рекламе (редакция 2).
+Версия 13 (v1.3.0): нижняя навигация «Калькуляторы / Недавние / Политика»,
+экран «Недавние» с последними калькуляторами, блок «Как считалось?»
+с формулой, сопутствующими материалами и рекомендованным запасом;
+объёмное нажатие кнопок, каскад карточек, плавные переходы экранов,
+пульсация результата; экран о прошлом запуске — только при настоящем краше."""
 
 import os
 import sys
 import time
 import traceback
 
-APP_VERSION = "1.2.3"
+APP_VERSION = "1.3.0"
 
 DEBUG_TB = None
 
@@ -223,7 +228,9 @@ try:
     import os
 
     from kivy.app import App
-    from kivy.uix.screenmanager import ScreenManager, Screen
+    from kivy.uix.screenmanager import ScreenManager, Screen, SlideTransition
+    from kivy.animation import Animation
+    from kivy.clock import Clock
     from kivy.uix.boxlayout import BoxLayout
     from kivy.uix.gridlayout import GridLayout
     from kivy.uix.scrollview import ScrollView
@@ -836,6 +843,93 @@ try:
         },
     ]
 
+    HOW_TEXT = {
+        "areas": (
+            "Как считалось:\n"
+            "• пол = ширина × длина; периметр = 2 × (ширина + длина);\n"
+            "• стены = периметр × высота минус проёмы дверей и окон;\n"
+            "• объём комнаты = площадь пола × высота.\n"
+            "Запас: у обоев и краски свой калькулятор уже считает запас.\n"
+            "Сопутствующее: для пола — подложка и плинтус, для стен — грунтовка."),
+        "plaster": (
+            "Как считалось:\n"
+            "• смесь = площадь × толщина слоя (мм) × расход, кг на м² на 1 мм;\n"
+            "• гипсовая ≈ 0,9 кг, цементная ≈ 1,7, шпаклёвка ≈ 1,2.\n"
+            "МИН/РЕК/МАКС: кривые стены — добавляйте 10–15% сверху.\n"
+            "Сопутствующее: грунтовка (~0,1–0,2 л/м²), маяки, шпатели."),
+        "wallpaper": (
+            "Как считалось:\n"
+            "• полос = периметр ÷ ширина рулона (всегда вверх);\n"
+            "• из рулона: длина рулона ÷ (высота + запас на подрезку).\n"
+            "МИН/РЕК/МАКС: запас по умолчанию 10% на подгонку рисунка.\n"
+            "Сопутствующее: клей для обоев (~250 г на 5–6 рулонов), обойный нож."),
+        "paint": (
+            "Как считалось:\n"
+            "• краска = площадь × слои × расход (л/м²);\n"
+            "• стандартный расход 0,1–0,15 л/м² на слой, обычно 2 слоя.\n"
+            "МИН/РЕК/МАКС: гладкая поверхность — минимум, фактурная — максимум.\n"
+            "Сопутствующее: грунтовка, валик 18–25 см, кисть для углов, скотч."),
+        "gkl": (
+            "Как считалось:\n"
+            "• листы = площадь с запасом ÷ площадь листа;\n"
+            "• профиль CD: ~1,7 м на каждый м² (шаг 60 см); UD — по периметру.\n"
+            "МИН/РЕК/МАКС: подвесы 4 шт/м², саморезы ~30 шт/м².\n"
+            "Сопутствующее: серпянка, шпаклёвка для стыков, дюбели."),
+        "bricks": (
+            "Как считалось:\n"
+            "• одинарный кирпич на 1 м² кладки: 51 шт в полкирпича, 102 — в кирпич,\n"
+            "  153 — в полтора, 204 — в два; газоблок — ~6,6 шт на м²;\n"
+            "• раствор: ~0,22 м³ на 1 м³ кладки; клей для газобетона ~30 кг/м³.\n"
+            "МИН/РЕК/МАКС: запас 5% по умолчанию.\n"
+            "Сопутствующее: сетка для армирования, рубероид под первый ряд."),
+        "screed": (
+            "Как считалось:\n"
+            "• смесь = площадь × толщина (мм) × расход: ЦПС ≈ 1,8 кг/м²·мм,\n"
+            "  наливной пол ≈ 1,5, керамзитобетон ≈ 1,2.\n"
+            "МИН/РЕК/МАКС: минимальный слой ЦПС — 30 мм, наливной — по инструкции.\n"
+            "Сопутствующее: демпферная лента, маяки, грунтовка, правило."),
+        "laminate": (
+            "Как считалось:\n"
+            "• доски = площадь с запасом ÷ площадь одной доски;\n"
+            "• упаковки = доски ÷ досок в упаковке; подложка — по площади с запасом.\n"
+            "МИН/РЕК/МАКС: запас 7% при укладке вдоль, до 10–15% по диагонали.\n"
+            "Сопутствующее: клинья для зазора, плинтус с крепежом, порог."),
+        "tile": (
+            "Как считалось:\n"
+            "• плитки = площадь с запасом ÷ площадь одной плитки;\n"
+            "• клей ≈ 5 кг/м²; затирка считается по ширине шва и глубине.\n"
+            "МИН/РЕК/МАКС: запас 10% обычная укладка, до 15% — по диагонали.\n"
+            "Сопутствующее: крестики 1,5–3 мм, грунтовка, герметик для швов."),
+        "plinth": (
+            "Как считалось:\n"
+            "• погонаж = периметр комнаты минус ширина дверных проёмов;\n"
+            "• планок = погонаж с запасом 5% ÷ длина планки.\n"
+            "МИН/РЕК/МАКС: углов и заглушек обычно по 4.\n"
+            "Сопутствующее: уголки внутренние и внешние, соединители, крепёж."),
+        "concrete": (
+            "Как считалось:\n"
+            "• состав на 1 м³ берётся по марке (у М250: цемент 320 кг, песок 800,\n"
+            "  щебень 1050, вода 175 л); объём считается с запасом 10%.\n"
+            "МИН/РЕК/МАКС: пропорция цемент : песок : щебень ≈ 1 : 2,5 : 4,3.\n"
+            "Сопутствующее: арматурная сетка, доски для опалубки, плёнка."),
+        "insulation": (
+            "Как считалось:\n"
+            "• плит = площадь с запасом ÷ площадь одной плиты;\n"
+            "• упаковок = плиты ÷ плит в упаковке; объём = площадь × толщина.\n"
+            "МИН/РЕК/МАКС: балкон — 50 мм, наружные стены — 100–150 мм.\n"
+            "Сопутствующее: пароизоляция, дюбели-грибки, клей-пена, скотч для стыков."),
+        "heat": (
+            "Как считалось:\n"
+            "• мощность = площадь × 100 Вт × (высота/2,7) × коэффициент утепления\n"
+            "  (хорошее 0,85; среднее 1,0; слабое 1,25);\n"
+            "• секции = мощность ÷ мощность одной секции (обычно 170 Вт).\n"
+            "МИН/РЕК/МАКС: угловые комнаты — ближе к максимуму.\n"
+            "Сопутствующее: краны Маевского, терморегуляторы, трубы и фитинги."),
+    }
+    ICON_BY_ID = {t[0]: t[1] for _title, items in SECTIONS for t in items}
+    for _cfg in SCREENS:
+        _cfg["how"] = HOW_TEXT.get(_cfg["id"], "")
+
     SCREEN_BY_ID = {cfg["id"]: cfg for cfg in SCREENS}
 
 
@@ -867,6 +961,15 @@ try:
                 Color(*bg)
                 self._rect = RoundedRectangle(radius=[dp(radius)])
             self.bind(pos=self._sync, size=self._sync)
+            self.bind(on_touch_down=self._press_down, on_touch_up=self._press_up)
+
+        def _press_down(self, inst, touch):
+            """Объёмное нажатие: кнопка заметно «вжимается»."""
+            if inst.collide_point(*touch.pos):
+                Animation(opacity=0.78, d=0.06).start(inst)
+
+        def _press_up(self, inst, touch):
+            Animation(opacity=1.0, d=0.1).start(inst)
 
         def _sync(self, *_args):
             self._rect.pos = self.pos
@@ -951,15 +1054,20 @@ try:
             _diag("СТАДИЯ 5: строю экраны")
             self.field_widgets = {}
             self.saved = self.load_state()
+            self.recent = [c for c in self.saved.get("_recent", [])
+                           if c in SCREEN_BY_ID][:6]
             name = self.saved.get("_theme", DEFAULT_THEME)
             self.theme_name = name if name in THEMES else DEFAULT_THEME
             apply_theme(self.theme_name)
             sm = ScreenManager()
+            sm.transition = SlideTransition(duration=0.2)
             sm.add_widget(self.home_screen())
             for cfg in SCREENS:
                 sm.add_widget(self.calc_screen(cfg))
             sm.add_widget(self.privacy_screen())
+            sm.add_widget(self.recent_screen())
             sm.current = "home"
+            self._refresh_recent()
             _diag("СТАДИЯ 5.5: экраны готовы")
             try:
                 from kivy.core.window import Window
@@ -989,7 +1097,9 @@ try:
             for cfg in SCREENS:
                 sm.add_widget(self.calc_screen(cfg))
             sm.add_widget(self.privacy_screen())
+            sm.add_widget(self.recent_screen())
             sm.current = "home"
+            self._refresh_recent()
 
         # --- сохранение ввода ---
         def _state_path(self):
@@ -1014,6 +1124,7 @@ try:
             for sid, ws in self.field_widgets.items():
                 data[sid] = {k: w.text for k, w in ws.items() if hasattr(w, "text")}
             data["_theme"] = getattr(self, "theme_name", DEFAULT_THEME)
+            data["_recent"] = list(getattr(self, "recent", []))
             try:
                 with open(path, "w", encoding="utf-8") as f:
                     json.dump(data, f, ensure_ascii=False)
@@ -1047,16 +1158,26 @@ try:
                         w.focus = False
             return handler
 
-        def do_reset(self, cfg, widgets, result, result_panel):
+        def do_reset(self, cfg, widgets, result, result_panel, how=None):
             for f in cfg["fields"]:
                 key, default = f[0], (f[3] if len(f) > 3 else "")
                 widgets[key].text = default
             result.text = "Нажмите «Рассчитать»"
             result.color = THEME["text"]
+            if how is not None:
+                how.height = dp(0)
             self._blur_all()
             self.save_state()
 
         def open_screen(self, cid):
+            if cid in SCREEN_BY_ID:
+                rec = list(getattr(self, "recent", []))
+                if cid in rec:
+                    rec.remove(cid)
+                rec.insert(0, cid)
+                self.recent = rec[:6]
+                self.save_state()
+                self._refresh_recent()
             self._blur_all()
             self.root.current = cid
 
@@ -1091,6 +1212,10 @@ try:
                     card = Panel(bg=THEME["soft"][color_i % len(THEME["soft"])], radius=14,
                                  size_hint=(1, None), height=dp(108),
                                  padding=[dp(10), dp(8), dp(10), dp(8)])
+                    card.opacity = 0
+                    Clock.schedule_once(
+                        lambda dt, w=card, k=color_i: Animation(opacity=1, d=0.18).start(w),
+                        k * 0.04)
                     color_i += 1
                     card.add_widget(Label(text=icon, font_size="24sp", size_hint_y=None, height=dp(26)))
                     tl = Label(text=title, font_size="15sp", bold=True, color=THEME["text"],
@@ -1124,13 +1249,9 @@ try:
                                     background_color=THEME["grey"])
             theme_spinner.bind(text=self.set_theme)
             foot_row.add_widget(theme_spinner)
-            privacy_btn = Tile(bg=THEME["grey"], radius=10, text="Политика",
-                               font_size="12sp", color=THEME["text"],
-                               size_hint_x=None, width=dp(110))
-            privacy_btn.bind(on_release=lambda inst: self.open_screen("privacy"))
-            foot_row.add_widget(privacy_btn)
             foot.add_widget(foot_row)
             root.add_widget(foot)
+            root.add_widget(self.make_nav("home"))
             screen.add_widget(root)
             return screen
 
@@ -1139,6 +1260,84 @@ try:
                 if instance.collide_point(*touch.pos) and self.root:
                     self.open_screen(cid)
             return handler
+
+        def make_nav(self, active):
+            """Нижняя навигация: три раздела."""
+            bar = Panel(bg=THEME["card"], radius=18, size_hint_y=None, height=dp(62),
+                        padding=[dp(6), dp(6), dp(6), dp(6)])
+            row = BoxLayout(orientation="horizontal", spacing=dp(6))
+            for sid, icon, label in [
+                ("home", "🧱", "Калькуляторы"),
+                ("recent", "🕘", "Недавние"),
+                ("privacy", "📋", "Политика"),
+            ]:
+                btn = Tile(bg=THEME["accent_soft"] if sid == active else (0, 0, 0, 0),
+                           radius=10, size_hint_x=1)
+                col = BoxLayout(orientation="vertical")
+                col.add_widget(Label(text=icon, font_size="18sp", size_hint_y=None,
+                                     height=dp(24)))
+                col.add_widget(Label(text=label, font_size="11sp", color=THEME["text"],
+                                     halign="center", valign="middle",
+                                     size_hint_y=None, height=dp(16)))
+                btn.add_widget(col)
+                btn.bind(on_release=lambda inst, s=sid: self.open_screen(s))
+                row.add_widget(btn)
+            bar.add_widget(row)
+            return bar
+
+        def recent_screen(self):
+            screen = Screen(name="recent")
+            root = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(10))
+            header = Panel(bg=THEME["accent"], radius=16, size_hint_y=None, height=dp(54),
+                           padding=[dp(6), dp(6), dp(12), dp(6)])
+            header_row = BoxLayout(orientation="horizontal", spacing=dp(8))
+            back = Tile(bg=(1, 1, 1, 0.25), radius=10, text="←", font_size="20sp",
+                        bold=True, color=(1, 1, 1, 1), size_hint=(None, 1), width=dp(44))
+            back.bind(on_release=lambda inst: self.open_screen("home"))
+            header_row.add_widget(back)
+            title = Label(text="Недавние", font_size="19sp", bold=True, color=(1, 1, 1, 1),
+                          halign="left", valign="middle")
+            title.bind(size=lambda inst, s: setattr(inst, "text_size", s))
+            header_row.add_widget(title)
+            header.add_widget(header_row)
+            root.add_widget(header)
+            scroll = ScrollView(do_scroll_x=False)
+            body = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
+            body.bind(minimum_height=body.setter("height"))
+            scroll.add_widget(body)
+            root.add_widget(scroll)
+            root.add_widget(self.make_nav("recent"))
+            screen.add_widget(root)
+            self._recent_body = body
+            return screen
+
+        def _refresh_recent(self):
+            body = getattr(self, "_recent_body", None)
+            if not body:
+                return
+            body.clear_widgets()
+            if not self.recent:
+                empty = Label(text="Пока пусто.\nОткрой любой калькулятор — он появится здесь.",
+                              font_size="15sp", color=THEME["muted"],
+                              halign="center", valign="middle",
+                              size_hint_y=None, height=dp(90))
+                empty.bind(size=lambda inst, s: setattr(inst, "text_size", s))
+                body.add_widget(empty)
+                return
+            for i, cid in enumerate(self.recent):
+                cfg = SCREEN_BY_ID.get(cid)
+                if not cfg:
+                    continue
+                item = Tile(bg=THEME["soft"][i % len(THEME["soft"])], radius=12,
+                            size_hint_y=None, height=dp(56),
+                            padding=[dp(12), dp(8), dp(12), dp(8)])
+                lbl = Label(text=ICON_BY_ID.get(cid, "•") + "  " + cfg["title"],
+                            font_size="16sp", bold=True, color=THEME["text"],
+                            halign="left", valign="middle")
+                lbl.bind(size=lambda inst, s: setattr(inst, "text_size", s))
+                item.add_widget(lbl)
+                item.bind(on_release=lambda inst, s=cid: self.open_screen(s))
+                body.add_widget(item)
 
         def privacy_screen(self):
             screen = Screen(name="privacy")
@@ -1167,6 +1366,7 @@ try:
             grid.add_widget(lbl)
             scroll.add_widget(grid)
             root.add_widget(scroll)
+            root.add_widget(self.make_nav("privacy"))
             screen.add_widget(root)
             return screen
 
@@ -1213,6 +1413,32 @@ try:
             result_panel.add_widget(result_scroll)
             grid.add_widget(result_panel)
 
+            how_wrap = Panel(bg=THEME["card"], radius=12, orientation="vertical",
+                             size_hint_y=None, height=dp(0),
+                             padding=[dp(10), dp(6), dp(10), dp(6)])
+            how_lbl = Label(text="", font_size="13sp", color=THEME["text"],
+                            halign="left", valign="top", size_hint_y=None)
+            how_lbl.bind(width=lambda inst, w: setattr(inst, "text_size", (w, None)))
+            how_lbl.bind(texture_size=how_lbl.setter("size"))
+            how_scroll = ScrollView(do_scroll_x=False)
+            how_scroll.add_widget(how_lbl)
+            how_wrap.add_widget(how_scroll)
+            grid.add_widget(how_wrap)
+
+            def toggle_how(*_args):
+                if how_wrap.height > dp(10):
+                    how_wrap.height = dp(0)
+                else:
+                    how_lbl.text = (cfg["how"] or
+                                    "Формула этого расчёта появится в следующем обновлении.")
+                    how_wrap.height = dp(180)
+
+            how_btn = Tile(bg=THEME["grey"], radius=12, text="Как считалось?",
+                           font_size="14sp", color=THEME["text"],
+                           size_hint_y=None, height=dp(42))
+            how_btn.bind(on_release=toggle_how)
+            grid.add_widget(how_btn)
+
             scroll.add_widget(grid)
             root.add_widget(scroll)
 
@@ -1220,7 +1446,7 @@ try:
                                 size_hint_y=None, height=dp(52))
             reset = Tile(text="Сбросить", font_size="14sp", color=THEME["text"], bg=THEME["grey"],
                          size_hint_x=0.24)
-            reset.bind(on_release=lambda inst: self.do_reset(cfg, widgets, result, result_panel))
+            reset.bind(on_release=lambda inst: self.do_reset(cfg, widgets, result, result_panel, how_wrap))
             btn = Tile(text="Рассчитать", font_size="17sp", bold=True, color=(1, 1, 1, 1),
                        size_hint_x=0.48)
             btn.bind(on_release=lambda inst: self.do_calc(cfg, widgets, result, result_panel))
@@ -1258,6 +1484,8 @@ try:
             result.text = text
             result.color = color
             self.save_state()
+            anim = Animation(opacity=0.3, d=0.08) + Animation(opacity=1.0, d=0.25)
+            anim.start(result_panel)
 
         def _toast(self, msg):
             try:
