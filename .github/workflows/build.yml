@@ -14,7 +14,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool libltdl-dev pkg-config zlib1g-dev libffi-dev libssl-dev ccache
+          sudo apt-get install -y autoconf automake libtool libltdl-dev pkg-config zlib1g-dev libffi-dev libssl-dev ccache unzip
 
       - uses: actions/setup-python@v5
         with:
@@ -29,6 +29,19 @@ jobs:
         with:
           path: ~/.android
           key: repaircalc-signing-v1
+
+      # Google удалил build-tools 38.0.0rc1, а buildozer всегда тянет самую свежую.
+      # Поэтому заранее кладём в SDK buildozer рабочую версию 34.0.0 и платформу android-31.
+      - name: Prepare Buildozer SDK
+        run: |
+          SDKDIR=$HOME/.buildozer/android/platform/android-sdk
+          mkdir -p "$SDKDIR"
+          cd "$SDKDIR"
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip
+          unzip -q -o commandlinetools-linux-6514223_latest.zip
+          rm -f commandlinetools-linux-6514223_latest.zip
+          yes | "$SDKDIR/tools/bin/sdkmanager" --sdk_root="$SDKDIR" "platform-tools" "build-tools;34.0.0" "platforms;android-31" > sdkmanager.log 2>&1 || { cat sdkmanager.log; exit 1; }
+          echo "SDK готов: platform-tools, build-tools 34.0.0 и platforms;android-31 предустановлены"
 
       - name: Install build tools
         run: |
