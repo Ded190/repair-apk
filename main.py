@@ -1203,8 +1203,7 @@ try:
             result_scroll = ScrollView(do_scroll_x=False)
             result = Label(text="Нажмите «Рассчитать»", font_size="15sp", color=THEME["text"],
                            halign="left", valign="top", size_hint_y=None)
-             result.bind(texture_size=lambda inst, val: setattr(inst, "height", val[1] if val else 0))
-            result.bind(texture_size=result.setter("height"))
+            result.bind(texture_size=lambda inst, val: setattr(inst, "height", val[1] if val else 0))
             result_scroll.add_widget(result)
             result_panel.add_widget(result_scroll)
             grid.add_widget(result_panel)
