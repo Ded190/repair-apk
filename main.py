@@ -11,14 +11,18 @@
 Версия 11.1 (диагностика): тосты-маячки на каждом этапе запуска —
 по последнему тосту видно, на каком этапе остановился запуск.
 Версия 11.2 (фикс высоты результата): автоподбор высоты результата
-расчёта исправлен — в высоту передаётся только число."""
+расчёта исправлен — в высоту передаётся только число.
+Версия 11.3 (читаемость): цвет текста меню-выбора следует теме —
+никакого белого на светлом; фон полей ввода тоже берётся из темы;
+карточки на главном выше — пояснения больше не обрезаются;
+политика дополнена разделом о рекламе (редакция 2)."""
 
 import os
 import sys
 import time
 import traceback
 
-APP_VERSION = "1.2.2"
+APP_VERSION = "1.2.3"
 
 DEBUG_TB = None
 
@@ -280,7 +284,7 @@ try:
     DEFAULT_THEME = "Синяя"
     THEME = dict(THEMES[DEFAULT_THEME])
 
-    PRIVACY_TEXT = "Политика конфиденциальности\nприложения «Стройка и ремонт»\n(org.ded190.repaircalc)\n\nРедакция 1 от 3 декабря 2026 года\n\n1. Кто обрабатывает данные\nПриложение разработано частным разработчиком (страница: github.com/Ded190). Разработчик не является оператором персональных данных и не обрабатывает персональные данные пользователей.\n\n2. Какие данные собирает приложение\nПриложение не требует регистрации и не собирает персональные данные: имя, телефон, адрес электронной почты и другие сведения о вас не запрашиваются.\n\nПриложение не запрашивает доступ к камере, микрофону, контактам, геолокации и другим личным данным устройства.\n\nПриложение не содержит рекламы, систем аналитики и трекеров и не отправляет данные на какие-либо серверы разработчика.\n\n3. Что хранится на вашем устройстве\n— настройки (выбранная тема) и введённые числа калькуляторов: сохраняются только в памяти вашего устройства, в файле repaircalc.json;\n— технический журнал запуска (repaircalc_runlog.txt) и, если приложение завершилось с ошибкой, файл с текстом ошибки (repaircalc_crash.txt в папке «Загрузки»). Эти файлы нужны только для поиска ошибок и никуда не передаются автоматически. Вы можете удалить их в любой момент.\n\n4. Кнопка «Отправить»\nОткрывает системное меню отправки результата расчёта — почта, мессенджер и другие приложения по вашему выбору. Данные передаются только тем сервисам, которые вы выбрали сами.\n\n5. Магазин приложений\nЕсли приложение установлено из RuStore, установку и обновление обрабатывает сам магазин; приложение не получает от него данных о вас.\n\n6. Изменения политики\nАктуальная редакция доступна в приложении (кнопка «Политика») и на странице: https://ded190.github.io/repair-apk/privacy.html\n\n7. Связь с разработчиком\nСтраница разработчика: github.com/Ded190. Вопросы и замечания можно оставить отзывом в RuStore — разработчик их увидит.\n"
+    PRIVACY_TEXT = "Политика конфиденциальности\nприложения «Стройка и ремонт»\n(org.ded190.repaircalc)\n\nРедакция 2 от 6 декабря 2026 года\n\n1. Кто обрабатывает данные\nПриложение разработано частным разработчиком (страница: github.com/Ded190). Разработчик не является оператором персональных данных и не обрабатывает персональные данные пользователей.\n\n2. Какие данные собирает приложение\nПриложение не требует регистрации и не собирает персональные данные: имя, телефон, адрес электронной почты и другие сведения о вас не запрашиваются.\n\nПриложение не запрашивает доступ к камере, микрофону, контактам, геолокации и другим личным данным устройства.\n\nПриложение не содержит систем аналитики и трекеров и не отправляет данные на какие-либо серверы разработчика.\n\n3. Реклама\nПриложение показывает рекламу через рекламную сеть Яндекса (РСЯ). Для показа рекламы рекламная сеть может обрабатывать рекламный идентификатор устройства и сведения о показах и взаимодействии с рекламой. Порядок обработки описан в Политике конфиденциальности Яндекса (yandex.ru/legal/confidential, сервис «Яндекс Реклама»); данные направляются ООО «ЯНДЕКС» и его рекламным партнёрам. Персонализированную рекламу можно ограничить в настройках Android (Настройки → Google → Реклама) — реклама при этом не исчезнет, а станет менее релевантной.\n\n4. Что хранится на вашем устройстве\n— настройки (выбранная тема) и введённые числа калькуляторов: сохраняются только в памяти вашего устройства, в файле repaircalc.json;\n— технический журнал запуска (repaircalc_runlog.txt) и, если приложение завершилось с ошибкой, файл с текстом ошибки (repaircalc_crash.txt в папке «Загрузки»). Эти файлы нужны только для поиска ошибок и никуда не передаются автоматически. Вы можете удалить их в любой момент.\n\n5. Кнопка «Отправить»\nОткрывает системное меню отправки результата расчёта — почта, мессенджер и другие приложения по вашему выбору. Данные передаются только тем сервисам, которые вы выбрали сами.\n\n6. Магазин приложений\nЕсли приложение установлено из RuStore, установку и обновление обрабатывает сам магазин; приложение не получает от него данных о вас.\n\n7. Изменения политики\nАктуальная редакция доступна в приложении (кнопка «Политика») и на странице: https://ded190.github.io/repair-apk/privacy.html\n\n8. Связь с разработчиком\nСтраница разработчика: github.com/Ded190. Вопросы и замечания можно оставить отзывом в RuStore — разработчик их увидит.\n"
 
 
     _diag("СТАДИЯ 2: текст политики готов")
@@ -351,8 +355,10 @@ try:
         """Пропускает цифры, точку, запятую и минус; вставку из буфера чистит."""
         allowed = "".join(ch for ch in text if ch in "0123456789.,-+")
         if from_clipboard:
-            return allowed
-        return True if allowed else ""
+        return allowed
+
+        
+
 
 
     # ---------- расчёты ----------
@@ -915,14 +921,14 @@ try:
         box.add_widget(lbl)
         if kind == "spin":
             widget = Spinner(text=default, values=options, font_size="15sp",
-                             size_hint_y=None, height=dp(34),
+                             size_hint_y=None, height=dp(34), color=THEME["text"],
                              background_normal="", background_down="",
-                             background_color=(0.93, 0.94, 0.96, 1))
+                             background_color=THEME["grey"])
         else:
             widget = TextInput(multiline=False, text=default, font_size="16sp",
                                size_hint_y=None, height=dp(34),
                                background_normal="", background_active="",
-                               background_color=(0.93, 0.94, 0.96, 1),
+                               background_color=THEME["grey"],
                                foreground_color=THEME["text"],
                                input_filter=float_filter if kind == "num" else None,
                                input_type="number" if kind == "num" else "text",
@@ -1086,19 +1092,23 @@ try:
                 body.add_widget(sec_lbl)
                 rows = (len(items) + 1) // 2
                 grid = GridLayout(cols=2, spacing=dp(10), size_hint_y=None,
-                                  height=dp(96 * rows + 10 * max(0, rows - 1)))
+                                  height=dp(108 * rows + 10 * max(0, rows - 1)))
                 for cid, icon, title, subtitle in items:
                     card = Panel(bg=THEME["soft"][color_i % len(THEME["soft"])], radius=14,
-                                 size_hint=(1, None), height=dp(96),
+                                 size_hint=(1, None), height=dp(108),
                                  padding=[dp(10), dp(8), dp(10), dp(8)])
                     color_i += 1
-                    card.add_widget(Label(text=icon, font_size="26sp", size_hint_y=None, height=dp(34)))
-                    card.add_widget(Label(text=title, font_size="16sp", bold=True, color=THEME["text"],
-                                          halign="left", valign="middle",
-                                          size_hint_y=None, height=dp(24)))
-                    card.add_widget(Label(text=subtitle, font_size="12sp", color=THEME["muted"],
-                                          halign="left", valign="top"))
-                    card.children[1].bind(size=lambda inst, s: setattr(inst, "text_size", s))
+                    card.add_widget(Label(text=icon, font_size="24sp", size_hint_y=None, height=dp(26)))
+                    tl = Label(text=title, font_size="15sp", bold=True, color=THEME["text"],
+                               halign="left", valign="middle",
+                               size_hint_y=None, height=dp(22))
+                    tl.bind(size=lambda inst, s: setattr(inst, "text_size", s))
+                    card.add_widget(tl)
+                    sl = Label(text=subtitle, font_size="12sp", color=THEME["muted"],
+                               halign="left", valign="top",
+                               size_hint_y=None, height=dp(36))
+                    sl.bind(size=lambda inst, s: setattr(inst, "text_size", s))
+                    card.add_widget(sl)
                     card.bind(on_touch_down=self._card_tap(cid))
                     grid.add_widget(card)
                 body.add_widget(grid)
@@ -1115,6 +1125,7 @@ try:
             foot_row.add_widget(t_lbl)
             theme_spinner = Spinner(text=self.theme_name, values=list(THEMES.keys()),
                                     font_size="14sp", size_hint_y=None, height=dp(36),
+                                    color=THEME["text"],
                                     background_normal="", background_down="",
                                     background_color=THEME["grey"])
             theme_spinner.bind(text=self.set_theme)
