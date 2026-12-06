@@ -13,6 +13,7 @@ fullscreen = 0
 android.api = 31
 android.minapi = 24
 android.archs = arm64-v8a
+android.build_tools_version = 34.0.0
 android.allow_backup = True
 android.numeric_version = 12010
 p4a.branch = develop
