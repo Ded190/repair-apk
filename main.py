@@ -9,14 +9,16 @@
 с политикой конфиденциальности внутри приложения и номер версии
 на главном экране.
 Версия 11.1 (диагностика): тосты-маячки на каждом этапе запуска —
-по последнему тосту видно, на каком этапе остановился запуск."""
+по последнему тосту видно, на каком этапе остановился запуск.
+Версия 11.2 (фикс высоты результата): автоподбор высоты результата
+расчёта исправлен — в высоту передаётся только число."""
 
 import os
 import sys
 import time
 import traceback
 
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.2.2"
 
 DEBUG_TB = None
 
@@ -1201,7 +1203,7 @@ try:
             result_scroll = ScrollView(do_scroll_x=False)
             result = Label(text="Нажмите «Рассчитать»", font_size="15sp", color=THEME["text"],
                            halign="left", valign="top", size_hint_y=None)
-            result.bind(width=lambda inst, w: setattr(inst, "text_size", (w, None)))
+             result.bind(texture_size=lambda inst, val: setattr(inst, "height", val[1] if val else 0))
             result.bind(texture_size=result.setter("height"))
             result_scroll.add_widget(result)
             result_panel.add_widget(result_scroll)
