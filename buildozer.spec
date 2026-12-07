@@ -16,7 +16,7 @@ android.archs = arm64-v8a
 android.build_tools_version = 34.0.0
 android.skip_update = True
 android.allow_backup = True
-android.numeric_version = 12030
+android.numeric_version = 14000
 p4a.branch = develop
 p4a.commit = 9562d1b
 log_level = 2
@@ -25,4 +25,3 @@ warn_on_root = 1
 [buildozer]
 log_level = 2
 warn_on_root = 1
-
