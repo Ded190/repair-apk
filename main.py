@@ -16,6 +16,10 @@
 никакого белого на светлом; фон полей ввода тоже берётся из темы;
 карточки на главном выше — пояснения больше не обрезаются;
 политика дополнена разделом о рекламе (редакция 2).
+Версия 14 (v1.4.0): результат расчёта — построчными карточками (тап копирует
+строку), сопутствующие материалы с конкретными числами, советы под результатом,
+крупная кнопка «Рассчитать» и ровный ряд «Сбросить / Отправить», место под
+рекламный баннер сверху, диагностика отправки. Перенос длинных строк исправлен.
 Версия 13 (v1.3.0): нижняя навигация «Калькуляторы / Недавние / Политика»,
 экран «Недавние» с последними калькуляторами, блок «Как считалось?»
 с формулой, сопутствующими материалами и рекомендованным запасом;
@@ -27,7 +31,7 @@ import sys
 import time
 import traceback
 
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 
 DEBUG_TB = None
 
@@ -375,14 +379,17 @@ try:
         if v.get("wins"):
             opening += v["wins"] * (v["win_w"] or 0) * (v["win_h"] or 0)
         walls_net = max(0, walls - opening)
-        return (
-            "Пол: " + fmt(floor) + " м²\n"
-            "Потолок: " + fmt(floor) + " м²\n"
-            "Периметр: " + fmt(perim) + " м\n"
-            "Стены целиком: " + fmt(walls) + " м²\n"
-            "Стены без проёмов: " + fmt(walls_net) + " м² — под обои и краску\n"
-            "Объём комнаты: " + fmt(floor * h) + " м³"
-        )
+        items = [
+            ("Пол", fmt(floor) + " м²"),
+            ("Потолок", fmt(floor) + " м²"),
+            ("Периметр", fmt(perim) + " м"),
+            ("Стены целиком", fmt(walls) + " м²"),
+            ("Стены без проёмов", fmt(walls_net) + " м²"),
+            ("Объём комнаты", fmt(floor * h) + " м³"),
+        ]
+        notes = ("Стены без проёмов — под обои и краску.\n"
+                 "Для пола и стен дальше есть свои калькуляторы.")
+        return items, notes
 
 
     def c_screed(v):
@@ -395,12 +402,15 @@ try:
         bag = num(v["bag"], 40)
         if bag <= 0:
             raise ValueError("Вес мешка должен быть больше нуля.")
-        return (
-            "Мешков по " + fmt(bag, 0) + " кг: " + str(ceil_up(kg / bag)) + " шт\n"
-            "Нужно смеси: " + fmt(kg, 0) + " кг (" + fmt(kg / 1000, 2) + " т)\n"
-            "Объём слоя: " + fmt(v["area"] * v["thick"] / 1000) + " м³\n\n"
-            "Мин. толщина: ЦПС от 30 мм; наливной пол — по инструкции на мешке."
-        )
+        items = [
+            ("Смесь", fmt(kg, 0) + " кг"),
+            ("Мешки по " + fmt(bag, 0) + " кг", str(ceil_up(kg / bag)) + " шт"),
+            ("Объём слоя", fmt(v["area"] * v["thick"] / 1000) + " м³"),
+            ("Грунтовка под стяжку", fmt(v["area"] * 0.15, 1) + " л"),
+        ]
+        notes = ("Мин. слой: ЦПС от 30 мм; наливной пол — по инструкции на мешке.\n"
+                 "Демпферная лента — по периметру комнаты.")
+        return items, notes
 
 
     def c_plaster(v):
@@ -413,12 +423,15 @@ try:
         bag = num(v["bag"], 30)
         if bag <= 0:
             raise ValueError("Вес мешка должен быть больше нуля.")
-        return (
-            "Мешков по " + fmt(bag, 0) + " кг: " + str(ceil_up(kg / bag)) + " шт\n"
-            "Нужно смеси: " + fmt(kg, 0) + " кг\n"
-            "На каждый +1 мм слоя: ещё " + fmt(v["area"] * rate, 0) + " кг\n\n"
-            "Кривые стены: закладывайте ещё 10–15% сверху."
-        )
+        items = [
+            ("Смесь", fmt(kg, 0) + " кг"),
+            ("Мешки по " + fmt(bag, 0) + " кг", str(ceil_up(kg / bag)) + " шт"),
+            ("Грунтовка", fmt(v["area"] * 0.15, 1) + " л"),
+            ("Ещё на +1 мм слоя", fmt(v["area"] * rate, 0) + " кг"),
+        ]
+        notes = ("Кривые стены: добавьте ещё 10–15% сверху.\n"
+                 "Маяки — примерно 1 шт на каждые 3 м² стены.")
+        return items, notes
 
 
     def c_paint(v):
@@ -428,12 +441,15 @@ try:
         can = num(v["can"], 2.5)
         if can <= 0:
             raise ValueError("Объём банки должен быть больше нуля.")
-        return (
-            "Банок по " + fmt(can, 1) + " л: " + str(ceil_up(liters / can)) + " шт\n"
-            "Нужно краски: " + fmt(liters) + " л\n"
-            "На один слой: " + fmt(v["area"] * rate) + " л\n\n"
-            "Обычный расход водоэмульсионки — 0,1–0,15 л/м² на слой."
-        )
+        items = [
+            ("Краска", fmt(liters) + " л"),
+            ("Банки по " + fmt(can, 1) + " л", str(ceil_up(liters / can)) + " шт"),
+            ("На один слой", fmt(v["area"] * rate) + " л"),
+            ("Грунтовка", fmt(v["area"] * 0.1, 1) + " л"),
+        ]
+        notes = ("Обычный расход водоэмульсионки — 0,1–0,15 л/м² на слой.\n"
+                 "Совет: валик 18–25 см, кисть для углов, малярный скотч.")
+        return items, notes
 
 
     def c_wallpaper(v):
@@ -446,15 +462,18 @@ try:
         strips = ceil_up(perim / rw)
         per_roll = int(rl // strip_len)
         if per_roll <= 0:
-            return "Рулон короче одной полосы — нужен более длинный рулон."
+            raise ValueError("Рулон короче одной полосы — нужен более длинный рулон.")
         rolls = ceil_up(strips / per_roll)
-        return (
-            "Рулонов нужно: " + str(rolls) + "\n"
-            "Полос на комнату: " + str(strips) + " (по " + fmt(strip_len, 1) + " м)\n"
-            "Полос из рулона: " + str(per_roll) + "\n"
-            "Всего полотна: " + fmt(strips * strip_len) + " м\n\n"
-            "Проёмы не вычитаем: остаток уходит на откосы и подгонку."
-        )
+        items = [
+            ("Рулонов", str(rolls) + " шт"),
+            ("Полос на комнату", str(strips) + " шт по " + fmt(strip_len, 1) + " м"),
+            ("Полос из рулона", str(per_roll) + " шт"),
+            ("Всего полотна", fmt(strips * strip_len) + " м"),
+            ("Клей для обоев", str(ceil_up(rolls / 5)) + " пачк. (250 г на 5 рулонов)"),
+        ]
+        notes = ("Проёмы не вычитаем: остаток уходит на откосы и подгонку.\n"
+                 "Совет: обойный нож, валик для швов, уровень.")
+        return items, notes
 
 
     def c_heat(v):
@@ -465,12 +484,15 @@ try:
         section = num(v["section"], 170)
         if section <= 0:
             raise ValueError("Мощность секции должна быть больше нуля.")
-        return (
-            "Мощность: " + fmt(watts, 0) + " Вт = " + fmt(watts / 1000, 1) + " кВт\n"
-            "Секций по " + fmt(section, 0) + " Вт: " + str(ceil_up(watts / section)) + " шт\n"
-            "Это " + fmt(watts / area, 0) + " Вт на каждый м²\n\n"
-            "База — 100 Вт/м² при потолке 2,7 м."
-        )
+        items = [
+            ("Мощность", fmt(watts, 0) + " Вт (" + fmt(watts / 1000, 1) + " кВт)"),
+            ("Секции по " + fmt(section, 0) + " Вт", str(ceil_up(watts / section)) + " шт"),
+            ("Вт на каждый м²", fmt(watts / area, 0) + " Вт"),
+        ]
+        notes = ("База — 100 Вт/м² при потолке 2,7 м.\n"
+                 "Угловые комнаты — берите ближе к максимуму.\n"
+                 "Краны Маевского, терморегуляторы и фитинги — по числу радиаторов.")
+        return items, notes
 
 
     def c_concrete(v):
@@ -486,21 +508,23 @@ try:
         vol = v["w"] * v["l"] * v["thick"] / 100
         vol_res = vol * 1.1
         cem = vol_res * cem_r
-        mark = v["grade"].split(" ")[0]
-        return (
-            "Мешков по " + fmt(bag, 0) + " кг: " + str(ceil_up(cem / bag)) + " шт (" + fmt(cem, 0) + " кг)\n"
-            "Песка: " + fmt(vol_res * sand_r, 0) + " кг (" + fmt(vol_res * sand_r / 1500, 2) + " м³)\n"
-            "Щебня: " + fmt(vol_res * grav_r, 0) + " кг\n"
-            "Воды: " + fmt(vol_res * water_r, 0) + " л\n"
-            "Бетона с запасом 10%: " + fmt(vol_res, 2) + " м³\n\n"
-            + mark + ": пропорция по массе цемент : песок : щебень ≈ " + prop + "."
-        )
+        items = [
+            ("Цемент", fmt(cem, 0) + " кг — " + str(ceil_up(cem / bag)) + " мешк. по "
+             + fmt(bag, 0) + " кг"),
+            ("Песок", fmt(vol_res * sand_r, 0) + " кг (" + fmt(vol_res * sand_r / 1500, 2) + " м³)"),
+            ("Щебень", fmt(vol_res * grav_r, 0) + " кг"),
+            ("Вода", fmt(vol_res * water_r, 0) + " л"),
+            ("Бетона с запасом 10%", fmt(vol_res, 2) + " м³"),
+            ("Армосетка", fmt(v["w"] * v["l"], 1) + " м²"),
+        ]
+        notes = ("Пропорция по массе цемент : песок : щебень ≈ " + prop + ".\n"
+                 "Совет: опалубка из досок, плёнка на дно.")
+        return items, notes
 
 
     def c_tile(v):
         area = v["area"]
-        tw = v["tw"]
-        th = v["th"]
+        tw, th = v["tw"], v["th"]
         piece = tw * th / 10000
         if piece <= 0:
             raise ValueError("Размер плитки должен быть больше нуля.")
@@ -508,9 +532,10 @@ try:
         box = num(v["box"], 11)
         if box <= 0:
             raise ValueError("Плиток в коробке должно быть больше нуля.")
-        pieces = ceil_up(area * (1 + reserve / 100) / piece)
+        area_r = area * (1 + reserve / 100)
+        pieces = ceil_up(area_r / piece)
         boxes = ceil_up(pieces / box)
-        glue_kg = area * (1 + reserve / 100) * num(v["glue"], 5)
+        glue_kg = area_r * num(v["glue"], 5)
         bag = num(v["bag"], 25)
         if bag <= 0:
             raise ValueError("Вес мешка клея должен быть больше нуля.")
@@ -519,21 +544,24 @@ try:
         joint = num(v["joint"], 3) / 1000.0
         depth = num(v["depth"], 8) / 1000.0
         grout_m2 = (w_m + h_m) / (w_m * h_m) * joint * depth * 1600
-        grout_kg = area * (1 + reserve / 100) * grout_m2
-        return (
-            "Плиток: " + str(pieces) + " шт (" + str(boxes) + " коробк. по " + fmt(box, 0) + ")\n"
-            "Площадь с запасом: " + fmt(area * (1 + reserve / 100)) + " м²\n"
-            "Клея: " + fmt(glue_kg, 0) + " кг — " + str(bags) + " мешк. по " + fmt(bag, 0) + " кг\n"
-            "Затирки: " + fmt(grout_kg, 1) + " кг\n\n"
-            "Плитка " + fmt(tw, 0) + "×" + fmt(th, 0) + " см покрывает " + fmt(piece, 3) + " м²."
-        )
+        grout_kg = area_r * grout_m2
+        items = [
+            ("Плитка", fmt(area_r) + " м² (с запасом)"),
+            ("Штук по " + fmt(tw, 0) + "×" + fmt(th, 0) + " см", str(pieces) + " шт"),
+            ("Коробки по " + fmt(box, 0) + " шт", str(boxes) + " шт"),
+            ("Клей", fmt(glue_kg, 0) + " кг — " + str(bags) + " мешк. по " + fmt(bag, 0) + " кг"),
+            ("Затирка", fmt(grout_kg, 1) + " кг"),
+            ("Крестики для швов", "≈" + str(ceil_up(area_r * 50)) + " шт (50 на м²)"),
+        ]
+        notes = ("Запас 10% при обычной укладке, до 15% по диагонали.\n"
+                 "Совет: грунтовка под плитку, герметик для углов.")
+        return items, notes
 
 
     def c_laminate(v):
         w, l = v["w"], v["l"]
         area = w * l
-        pw = num(v["pw"], 128)
-        pl = num(v["pl"], 19)
+        pw, pl = num(v["pw"], 128), num(v["pl"], 19)
         piece = pw * pl / 10000.0
         if piece <= 0:
             raise ValueError("Размер доски должен быть больше нуля.")
@@ -541,18 +569,23 @@ try:
         pack = num(v["pack"], 8)
         if pack <= 0:
             raise ValueError("Досок в упаковке должно быть больше нуля.")
-        pieces = ceil_up(area * (1 + reserve / 100) / piece)
+        area_r = area * (1 + reserve / 100)
+        pieces = ceil_up(area_r / piece)
         packs = ceil_up(pieces / pack)
         pod = num(v["pod"], 15)
         if pod <= 0:
             raise ValueError("Площадь подложки в рулоне должна быть больше нуля.")
-        rolls = ceil_up(area * (1 + reserve / 100) / pod)
-        return (
-            "Площадь: " + fmt(area) + " м² (с запасом " + fmt(area * (1 + reserve / 100)) + " м²)\n"
-            "Досок: " + str(pieces) + " шт — " + str(packs) + " упаковк. по " + fmt(pack, 0) + "\n"
-            "Подложки: " + str(rolls) + " рулон(ов)\n\n"
-            "Кладите вдоль света из окна, запас 7–10% на подрезку."
-        )
+        items = [
+            ("Площадь", fmt(area) + " м² (с запасом " + fmt(area_r) + " м²)"),
+            ("Досок", str(pieces) + " шт"),
+            ("Упаковок по " + fmt(pack, 0) + " шт", str(packs) + " шт"),
+            ("Подложка", str(ceil_up(area_r / pod)) + " рулон(ов)"),
+            ("Плинтус по периметру", fmt(2 * (w + l), 1) + " м"),
+        ]
+        notes = ("Кладите вдоль света из окна.\n"
+                 "Запас 7% вдоль, до 10–15% по диагонали; клинья для зазора у стен.\n"
+                 "Плинтус и подложка — есть свои калькуляторы.")
+        return items, notes
 
 
     def c_gkl(v):
@@ -563,32 +596,31 @@ try:
         if piece <= 0:
             raise ValueError("Размер листа должен быть больше нуля.")
         reserve = num(v["reserve"], 10)
-        sheets = ceil_up(area * (1 + reserve / 100) / piece)
         covered = area * (1 + reserve / 100)
-        cd = ceil_up(covered * 1.7 / 3)  # стойки/несущие шагом 60 см, профили по 3 м
-        perim = v["perim"]
-        if perim:
-            ud = ceil_up(perim / 3)
-            ud_text = "Направляющих UD/ПН: " + str(ud) + " шт по 3 м\n"
-        else:
-            ud_text = ""
+        sheets = ceil_up(covered / piece)
+        cd = ceil_up(covered * 1.7 / 3)
         hangers = ceil_up(covered * 4)
         screws = ceil_up(covered * 30)
-        return (
-            "Листов: " + str(sheets) + " шт (" + fmt(sh_l / 100, 2) + "×" + fmt(sh_w / 100, 2) + " м)\n"
-            "Профиля CD/ПС: " + str(cd) + " шт по 3 м\n"
-            + ud_text +
-            "Подвесов: " + str(hangers) + " шт\n"
-            "Саморезов для ГКЛ: около " + str(screws) + " шт\n\n"
-            "Профиль берите шагом 60 см, подвесы — по 4 на м²."
-        )
+        items = [
+            ("Листы " + fmt(sh_l / 100, 2) + "×" + fmt(sh_w / 100, 2) + " м",
+             str(sheets) + " шт"),
+            ("Профиль CD/ПС", str(cd) + " шт по 3 м"),
+            ("Подвесы", str(hangers) + " шт"),
+            ("Саморезы для ГКЛ", "≈" + str(screws) + " шт"),
+            ("Шпаклёвка для стыков", fmt(covered * 0.35, 1) + " кг"),
+        ]
+        perim = v["perim"]
+        if perim:
+            items.insert(2, ("Направляющие UD/ПН", str(ceil_up(perim / 3)) + " шт по 3 м"))
+        notes = ("Профиль шагом 60 см, подвесы по 4 на м².\n"
+                 "Серпянка на все стыки, дюбели для направляющих.")
+        return items, notes
 
 
     def c_insulation(v):
         area = v["area"]
         thick = num(v["thick"], 50)
-        sw = num(v["sw"], 100)
-        sh = num(v["sh"], 60)
+        sw, sh = num(v["sw"], 100), num(v["sh"], 60)
         piece = sw * sh / 10000.0
         if piece <= 0:
             raise ValueError("Размер плиты должен быть больше нуля.")
@@ -596,15 +628,18 @@ try:
         pack = num(v["pack"], 6)
         if pack <= 0:
             raise ValueError("Плит в упаковке должно быть больше нуля.")
-        plates = ceil_up(area * (1 + reserve / 100) / piece)
+        area_r = area * (1 + reserve / 100)
+        plates = ceil_up(area_r / piece)
         packs = ceil_up(plates / pack)
-        vol = area * (1 + reserve / 100) * thick / 1000
-        return (
-            "Плит: " + str(plates) + " шт (" + fmt(sw / 100, 2) + "×" + fmt(sh / 100, 2) + " м)\n"
-            "Упаковок: " + str(packs) + " по " + fmt(pack, 0) + " плит\n"
-            "Объём утеплителя: " + fmt(vol, 2) + " м³ при толщине " + fmt(thick, 0) + " мм\n\n"
-            "Плотность и состав упаковки у брендов различаются — сверьте с этикеткой."
-        )
+        items = [
+            ("Плит " + fmt(sw / 100, 2) + "×" + fmt(sh / 100, 2) + " м", str(plates) + " шт"),
+            ("Упаковок по " + fmt(pack, 0) + " шт", str(packs) + " шт"),
+            ("Объём утеплителя", fmt(area_r * thick / 1000, 2) + " м³ при " + fmt(thick, 0) + " мм"),
+            ("Дюбели-грибки", "≈" + str(ceil_up(area_r * 6)) + " шт (6 на м²)"),
+        ]
+        notes = ("Плотность и состав упаковки у брендов различаются — сверьте с этикеткой.\n"
+                 "Пароизоляция и скотч для стыков; клей-пена вместо грибков на фасаде.")
+        return items, notes
 
 
     def c_plinth(v):
@@ -616,12 +651,14 @@ try:
             raise ValueError("Длина планки должна быть больше нуля.")
         reserve = num(v["reserve"], 5)
         planks = ceil_up(need * (1 + reserve / 100) / pl_len)
-        return (
-            "Погонных метров: " + fmt(need) + " м\n"
-            "Планок по " + fmt(pl_len, 1) + " м: " + str(planks) + " шт\n"
-            "С запасом на углы: " + fmt(need * (1 + reserve / 100)) + " м\n\n"
-            "Внешних и внутренних углов обычно 4 — берите заглушки и уголки по цвету."
-        )
+        items = [
+            ("Погонных метров", fmt(need) + " м"),
+            ("Планок по " + fmt(pl_len, 1) + " м", str(planks) + " шт"),
+            ("С запасом на углы", fmt(need * (1 + reserve / 100)) + " м"),
+            ("Уголки и заглушки", "по 4 шт"),
+        ]
+        notes = "Соединители и крепёж берите по цвету планки."
+        return items, notes
 
 
     def c_bricks(v):
@@ -635,7 +672,8 @@ try:
             "В полтора кирпича (38 см)": (2, 0.38),
             "В два кирпича (51 см)": (3, 0.51),
         }
-        blocks = {"Газоблок 600×250×200": 0.2, "Газоблок 600×250×300": 0.3, "Газоблок 600×250×400": 0.4}
+        blocks = {"Газоблок 600×250×200": 0.2, "Газоблок 600×250×300": 0.3,
+                  "Газоблок 600×250×400": 0.4}
         block_perm2 = 6.6
         area = max(0, v["w"] * v["h"] - (v["open"] or 0))
         reserve = num(v["reserve"], 5)
@@ -647,26 +685,34 @@ try:
             if bag <= 0:
                 raise ValueError("Вес мешка цемента должен быть больше нуля.")
             sol = vol * 0.22
-            cbags = ceil_up(sol * 300 / bag)
-            mortar = ("Раствора: " + fmt(sol, 2) + " м³ — около " + str(cbags)
-                      + " мешк. цемента по " + fmt(bag, 0) + " кг и " + fmt(sol * 1200, 0) + " кг песка")
+            extra = [
+                ("Раствор", fmt(sol, 2) + " м³"),
+                ("Цемент для раствора", str(ceil_up(sol * 300 / bag)) + " мешк. по "
+                 + fmt(bag, 0) + " кг"),
+                ("Песок для раствора", fmt(sol * 1200, 0) + " кг"),
+            ]
+            name = v["type"].split(" ")[0]
+            notes = (name + " — берите палитрами, продавцы округлят сами.\n"
+                     "Сетка для армирования: примерно 1 м² на каждый м³ кладки.")
         else:
             t = blocks[v["type"]]
             perm2 = block_perm2
             vol = area * t
             glue = ceil_up(vol * 30 / 25)
-            mortar = "Клея для газобетона: " + str(glue) + " мешк. по 25 кг (≈30 кг на м³)"
+            extra = [
+                ("Клей для газобетона", str(glue) + " мешк. по 25 кг (≈30 кг на м³)"),
+            ]
+            notes = ("Кладите на клей-пену или клей-раствор.\n"
+                     "Армирование — каждый 3–4 ряд блока.")
         plain = ceil_up(area * perm2)
         pieces = ceil_up(area * perm2 * (1 + reserve / 100))
-        name = v["type"].split(" ")[0]
-        return (
-            "Штук с запасом: " + str(pieces) + " (без запаса " + str(plain) + ")\n"
-            "На каждый м²: " + fmt(perm2, 1) + " шт\n"
-            "Кладки без проёмов: " + fmt(area) + " м², объём: " + fmt(vol, 2) + " м³\n"
-            + mortar + "\n\n"
-            + name + " — берите палитрами, продавцы округлят сами."
-        )
-
+        items = [
+            ("На каждый м²", fmt(perm2, 1) + " шт"),
+            ("Штук без запаса", str(plain) + " шт"),
+            ("Штук с запасом", str(pieces) + " шт"),
+            ("Кладки без проёмов", fmt(area) + " м² (" + fmt(vol, 2) + " м³)"),
+        ] + extra
+        return items, notes
 
     SCREENS = [
         {
@@ -1158,14 +1204,16 @@ try:
                         w.focus = False
             return handler
 
-        def do_reset(self, cfg, widgets, result, result_panel, how=None):
+        def do_reset(self, cfg, widgets, result_card, how=None):
             for f in cfg["fields"]:
                 key, default = f[0], (f[3] if len(f) > 3 else "")
                 widgets[key].text = default
-            result.text = "Нажмите «Рассчитать»"
-            result.color = THEME["text"]
+            result_card.clear_widgets()
+            result_card.add_widget(
+                self._wrapped_label("Нажмите «Рассчитать»", "14sp", THEME["muted"]))
             if how is not None:
                 how.height = dp(0)
+            self._last_share = ""
             self._blur_all()
             self.save_state()
 
@@ -1184,6 +1232,7 @@ try:
         def home_screen(self):
             screen = Screen(name="home")
             root = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
+            root.add_widget(self.make_ad_placeholder())
             header = Panel(bg=THEME["accent"], radius=18, size_hint_y=None, height=dp(104),
                            padding=[dp(16), dp(10), dp(16), dp(10)])
             header.add_widget(Label(text="Стройка и ремонт", font_size="24sp", bold=True,
@@ -1214,8 +1263,8 @@ try:
                                  padding=[dp(10), dp(8), dp(10), dp(8)])
                     card.opacity = 0
                     Clock.schedule_once(
-                    lambda dt, w=card: Animation(opacity=1, d=0.18).start(w),
-                    color_i * 0.04)
+                        lambda dt, w=card: Animation(opacity=1, d=0.18).start(w),
+                        color_i * 0.04)
                     color_i += 1
                     card.add_widget(Label(text=icon, font_size="24sp", size_hint_y=None, height=dp(26)))
                     tl = Label(text=title, font_size="15sp", bold=True, color=THEME["text"],
@@ -1260,6 +1309,61 @@ try:
                 if instance.collide_point(*touch.pos) and self.root:
                     self.open_screen(cid)
             return handler
+
+        def _wrapped_label(self, text, font_size, color):
+            """Подпись с переносом по ширине."""
+            lbl = Label(text=text, font_size=font_size, color=color,
+                        halign="left", valign="top", size_hint_y=None)
+            lbl.bind(width=lambda inst, w: setattr(inst, "text_size", (w, None)))
+            lbl.bind(texture_size=lbl.setter("size"))
+            return lbl
+
+        def make_ad_placeholder(self):
+            """Место под рекламный баннер РСЯ: пустая плашка сверху, заменим SDK-баннером."""
+            ad = Panel(bg=THEME["grey"], radius=12, size_hint_y=None, height=dp(50),
+                       padding=[dp(8), dp(4), dp(8), dp(4)])
+            lbl = Label(text="здесь будет реклама", font_size="11sp",
+                        color=THEME["muted"], halign="center", valign="middle")
+            lbl.bind(size=lambda inst, s: setattr(inst, "text_size", s))
+            ad.add_widget(lbl)
+            return ad
+
+        def make_result_row(self, name, value):
+            """Строка результата — кнопка: тап копирует «наименование: количество»."""
+            row = Tile(bg=THEME["card"], radius=10, size_hint_y=None, height=dp(48),
+                       padding=[dp(12), dp(4), dp(12), dp(4)])
+            box = BoxLayout(orientation="vertical")
+            nm = Label(text=name, font_size="12sp", color=THEME["muted"],
+                       halign="left", valign="bottom", size_hint_y=None, height=dp(16))
+            nm.bind(size=lambda inst, s: setattr(inst, "text_size", s))
+            vl = Label(text=value, font_size="15sp", bold=True, color=THEME["accent_dark"],
+                       halign="left", valign="top")
+            vl.bind(size=lambda inst, s: setattr(inst, "text_size", s))
+            box.add_widget(nm)
+            box.add_widget(vl)
+            row.add_widget(box)
+            row.bind(on_release=lambda inst, t=name + ": " + value: self._copy_item(t))
+            return row
+
+        def _copy_item(self, text):
+            try:
+                from jnius import autoclass
+                PythonActivity = autoclass("org.kivy.android.PythonActivity")
+                Context = autoclass("android.content.Context")
+                ClipData = autoclass("android.content.ClipData")
+                clipboard = PythonActivity.mActivity.getSystemService(Context.CLIPBOARD_SERVICE)
+                clipboard.setPrimaryClip(ClipData.newPlainText("repaircalc", text))
+                self._toast("Скопировано: " + text[:40])
+            except Exception:
+                self._toast("Не удалось скопировать")
+
+        def _show_result_error(self, result_card, msg):
+            result_card.clear_widgets()
+            row = Panel(bg=THEME["card"], radius=10, size_hint_y=None,
+                        padding=[dp(12), dp(8), dp(12), dp(8)])
+            row.bind(minimum_height=row.setter("height"))
+            row.add_widget(self._wrapped_label("⚠ " + msg, "13sp", DANGER))
+            result_card.add_widget(row)
 
         def make_nav(self, active):
             """Нижняя навигация: три раздела."""
@@ -1386,6 +1490,7 @@ try:
             title.bind(size=lambda inst, s: setattr(inst, "text_size", s))
             header_row.add_widget(title)
             header.add_widget(header_row)
+            root.add_widget(self.make_ad_placeholder())
             root.add_widget(header)
 
             scroll = ScrollView(do_scroll_x=False, bar_color=THEME["accent"])
@@ -1403,15 +1508,12 @@ try:
                 row, widget = make_row(label, kind, default, options)
                 widgets[key] = widget
                 grid.add_widget(row)
-            result_panel = Panel(bg=THEME["accent_soft"], radius=14, orientation="vertical",
-                                 size_hint_y=None, height=dp(90), padding=[dp(12), dp(8), dp(12), dp(8)])
-            result_scroll = ScrollView(do_scroll_x=False)
-            result = Label(text="Нажмите «Рассчитать»", font_size="15sp", color=THEME["text"],
-                           halign="left", valign="top", size_hint_y=None)
-            result.bind(texture_size=lambda inst, val: setattr(inst, "height", val[1] if val else 0))
-            result_scroll.add_widget(result)
-            result_panel.add_widget(result_scroll)
-            grid.add_widget(result_panel)
+            result_card = Panel(bg=THEME["accent_soft"], radius=14, orientation="vertical",
+                                size_hint_y=None, padding=[dp(10), dp(8), dp(10), dp(8)])
+            result_card.bind(minimum_height=result_card.setter("height"))
+            result_card.add_widget(
+                self._wrapped_label("Нажмите «Рассчитать»", "14sp", THEME["muted"]))
+            grid.add_widget(result_card)
 
             how_wrap = Panel(bg=THEME["card"], radius=12, orientation="vertical",
                              size_hint_y=None, height=dp(0),
@@ -1442,19 +1544,19 @@ try:
             scroll.add_widget(grid)
             root.add_widget(scroll)
 
+            calc_btn = Tile(text="Рассчитать", font_size="17sp", bold=True, color=(1, 1, 1, 1),
+                            size_hint_y=None, height=dp(54))
+            calc_btn.bind(on_release=lambda inst: self.do_calc(cfg, widgets, result_card))
+            root.add_widget(calc_btn)
             btn_row = BoxLayout(orientation="horizontal", spacing=dp(8),
-                                size_hint_y=None, height=dp(52))
+                                size_hint_y=None, height=dp(42))
             reset = Tile(text="Сбросить", font_size="14sp", color=THEME["text"], bg=THEME["grey"],
-                         size_hint_x=0.24)
-            reset.bind(on_release=lambda inst: self.do_reset(cfg, widgets, result, result_panel, how_wrap))
-            btn = Tile(text="Рассчитать", font_size="17sp", bold=True, color=(1, 1, 1, 1),
-                       size_hint_x=0.48)
-            btn.bind(on_release=lambda inst: self.do_calc(cfg, widgets, result, result_panel))
+                         size_hint_x=0.5)
+            reset.bind(on_release=lambda inst: self.do_reset(cfg, widgets, result_card, how_wrap))
             share = Tile(text="Отправить", font_size="14sp", color=(1, 1, 1, 1),
-                         bg=THEME["accent_dark"], size_hint_x=0.28)
-            share.bind(on_release=lambda inst: self.share_result(result.text))
+                         bg=THEME["accent_dark"], size_hint_x=0.5)
+            share.bind(on_release=lambda inst: self.share_result())
             btn_row.add_widget(reset)
-            btn_row.add_widget(btn)
             btn_row.add_widget(share)
             root.add_widget(btn_row)
             screen.add_widget(root)
@@ -1462,7 +1564,7 @@ try:
             self.field_widgets[cfg["id"]] = widgets
             return screen
 
-        def do_calc(self, cfg, widgets, result, result_panel):
+        def do_calc(self, cfg, widgets, result_card):
             values = {}
             try:
                 for f in cfg["fields"]:
@@ -1475,17 +1577,25 @@ try:
                 for key in cfg["req"]:
                     if values.get(key) is None:
                         raise ValueError("Заполните поле: " + labels[key])
-                text = cfg["compute"](values)
-                color = THEME["text"]
+                items, notes = cfg["compute"](values)
             except ValueError as e:
-                text, color = "⚠ " + str(e), DANGER
+                self._show_result_error(result_card, str(e))
+                return
             except (ZeroDivisionError, KeyError, TypeError):
-                text, color = "⚠ Проверьте введённые числа.", DANGER
-            result.text = text
-            result.color = color
+                self._show_result_error(result_card, "Проверьте введённые числа.")
+                return
+            result_card.clear_widgets()
+            for name, value in items:
+                result_card.add_widget(self.make_result_row(name, value))
+            if notes:
+                result_card.add_widget(self._wrapped_label(notes, "12sp", THEME["muted"]))
+            self._last_share = ("Стройка и ремонт — " + cfg["title"] + ":\n"
+                                + "\n".join(n + ": " + val for n, val in items)
+                                + (("\n" + notes) if notes else ""))
             self.save_state()
+            self._blur_all()
             anim = Animation(opacity=0.3, d=0.08) + Animation(opacity=1.0, d=0.25)
-            anim.start(result_panel)
+            anim.start(result_card)
 
         def _toast(self, msg):
             try:
@@ -1496,12 +1606,12 @@ try:
             except Exception:
                 pass
 
-        def share_result(self, text):
-            if not text or text.startswith("⚠") or text == "Нажмите «Рассчитать»":
+        def share_result(self, *_args):
+            text = getattr(self, "_last_share", "")
+            if not text:
                 self._toast("Сначала посчитайте")
                 return
-            share_text = "Стройка и ремонт — расчёт:\n" + text
-            # путь 1: системное меню отправки
+            # путь 1: системное меню отправки (если не открылось — покажем причину)
             try:
                 from jnius import autoclass
                 Intent = autoclass("android.content.Intent")
@@ -1509,12 +1619,12 @@ try:
                 intent = Intent()
                 intent.setAction(Intent.ACTION_SEND)
                 intent.setType("text/plain")
-                intent.putExtra(Intent.EXTRA_TEXT, share_text)
-                PythonActivity.mActivity.startActivity(
-                    Intent.createChooser(intent, "Отправить результат"))
+                intent.putExtra(Intent.EXTRA_TEXT, text)
+                chooser = Intent.createChooser(intent, "Отправить расчёт")
+                PythonActivity.mActivity.startActivity(chooser)
                 return
-            except Exception:
-                pass
+            except Exception as e:
+                self._toast("Меню не открылось: " + type(e).__name__)
             # путь 2 (запасной): копируем в буфер обмена
             try:
                 from jnius import autoclass
@@ -1522,12 +1632,10 @@ try:
                 Context = autoclass("android.content.Context")
                 ClipData = autoclass("android.content.ClipData")
                 clipboard = PythonActivity.mActivity.getSystemService(Context.CLIPBOARD_SERVICE)
-                clipboard.setPrimaryClip(ClipData.newPlainText("repaircalc", share_text))
+                clipboard.setPrimaryClip(ClipData.newPlainText("repaircalc", text))
                 self._toast("Скопировано в буфер обмена")
-                return
             except Exception:
-                pass
-            self._toast("Не удалось отправить")
+                self._toast("Не удалось отправить")
 
 
     _diag("СТАДИЯ 4: запускаю интерфейс")
