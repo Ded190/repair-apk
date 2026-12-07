@@ -1214,8 +1214,8 @@ try:
                                  padding=[dp(10), dp(8), dp(10), dp(8)])
                     card.opacity = 0
                     Clock.schedule_once(
-                        lambda dt, w=card, k=color_i: Animation(opacity=1, d=0.18).start(w),
-                        k * 0.04)
+                    lambda dt, w=card: Animation(opacity=1, d=0.18).start(w),
+                    color_i * 0.04)
                     color_i += 1
                     card.add_widget(Label(text=icon, font_size="24sp", size_hint_y=None, height=dp(26)))
                     tl = Label(text=title, font_size="15sp", bold=True, color=THEME["text"],
