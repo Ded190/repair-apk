@@ -11,24 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Sync version from main.py
-        run: |
-          V=$(grep -m1 -oP 'APP_VERSION = "\K[0-9]+\.[0-9]+\.[0-9]+' main.py || true)
-          if [ -z "$V" ]; then echo "ОШИБКА: не нашёл APP_VERSION в main.py"; exit 1; fi
-          MAJ=$(echo "$V" | cut -d. -f1)
-          MIN=$(echo "$V" | cut -d. -f2)
-          PAT=$(echo "$V" | cut -d. -f3)
-          NUM=$((MAJ * 10000 + MIN * 1000 + PAT * 10))
-          sed -i "s/^version = .*/version = $V/" buildozer.spec
-          sed -i "s/^android.numeric_version = .*/android.numeric_version = $NUM/" buildozer.spec
-          echo "Версия из main.py: $V, versionCode: $NUM"
-          grep -nE '^(version|android.numeric_version)' buildozer.spec
-
       - name: Install system dependencies
-
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool libltdl-dev pkg-config zlib1g-dev libffi-dev libssl-dev ccache
+          sudo apt-get install -y autoconf automake libtool libltdl-dev pkg-config zlib1g-dev libffi-dev libssl-dev ccache unzip
 
       - uses: actions/setup-python@v5
         with:
@@ -39,51 +25,40 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Restore signing cache
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
         with:
           path: ~/.android
-          key: repaircalc-release-v1
+          key: repaircalc-signing-v1
 
-      - name: Prepare release keystore
+      # Google удалил build-tools 38.0.0rc1, а buildozer всегда тянет самую свежую.
+      # Поэтому заранее кладём в SDK buildozer рабочую версию 34.0.0 и платформу android-31.
+      - name: Prepare Buildozer SDK
         run: |
-          if [ ! -f "$HOME/.android/repaircalc-release.jks" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/repaircalc-release.jks" \
-              -alias repaircalc -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass repaircalcKS2026 -keypass repaircalcKS2026 \
-              -dname "CN=Ded190, OU=RepairCalc, O=Ded190, L=Kalach, ST=Volgograd, C=RU"
-          fi
+          SDKDIR=$HOME/.buildozer/android/platform/android-sdk
+          mkdir -p "$SDKDIR"
+          cd "$SDKDIR"
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-6514223_latest.zip
+          unzip -q -o commandlinetools-linux-6514223_latest.zip
+          rm -f commandlinetools-linux-6514223_latest.zip
+          yes | "$SDKDIR/tools/bin/sdkmanager" --sdk_root="$SDKDIR" "platform-tools" "build-tools;34.0.0" "platforms;android-31" > sdkmanager.log 2>&1 || { cat sdkmanager.log; exit 1; }
+          echo "SDK готов: platform-tools, build-tools 34.0.0 и platforms;android-31 предустановлены"
 
       - name: Install build tools
         run: |
           pip install --upgrade pip setuptools wheel
           pip install cython==0.29.36 buildozer
 
-      - name: Build release APK
+      - name: Build APK
         run: |
+          # версия берётся из main.py (одна точка правды) и подставляется в spec
+          VER=$(python3 -c 'import re;s=open("main.py",encoding="utf-8").read();m=re.search(r"APP_VERSION = \"([^\"]+)\"",s);print(m.group(1))')
+          NUM=$(python3 -c 'import re,sys;s=open("main.py",encoding="utf-8").read();m=re.search(r"APP_VERSION = \"([^\"]+)\"",s);a=[int(x) for x in m.group(1).split(".")];sys.exit(1) if len(a)!=3 else None;print(a[0]*10000+a[1]*1000+a[2]*10)')
+          sed -i "s/^version = .*/version = $VER/" buildozer.spec
+          sed -i "s/^android.numeric_version = .*/android.numeric_version = $NUM/" buildozer.spec
+          echo "Собираю версию: $VER (versionCode $NUM)"
           echo "pip<26" > /tmp/pip-constraint.txt
           export PIP_CONSTRAINT=/tmp/pip-constraint.txt
-          yes | buildozer -v android release > build.log 2>&1
-
-      - name: Sign APK
-        run: |
-          SDK="$HOME/.buildozer/android/platform/android-sdk"
-          BT=$(ls "$SDK/build-tools" | sort -V | tail -n 1)
-          UNSIGNED=$(ls bin/*-release-unsigned.apk 2>/dev/null | head -n 1)
-          if [ -z "$UNSIGNED" ]; then UNSIGNED=$(ls bin/*.apk | head -n 1); fi
-          echo "Подписываю: $UNSIGNED"
-          "$SDK/build-tools/$BT/zipalign" -f -p 4 "$UNSIGNED" bin/repaircalc-aligned.apk
-          "$SDK/build-tools/$BT/apksigner" sign \
-            --ks "$HOME/.android/repaircalc-release.jks" \
-            --ks-key-alias repaircalc \
-            --ks-pass pass:repaircalcKS2026 \
-            --key-pass pass:repaircalcKS2026 \
-            --out bin/repaircalc-release.apk bin/repaircalc-aligned.apk
-          "$SDK/build-tools/$BT/apksigner" verify --print-certs bin/repaircalc-release.apk
-          sha256sum bin/*.apk
-          rm -f bin/repaircalc-aligned.apk
-          find bin -name '*.apk' ! -name 'repaircalc-release.apk' -delete
+          yes | buildozer -v android debug > build.log 2>&1
 
       - name: Show last error lines
         if: failure()
